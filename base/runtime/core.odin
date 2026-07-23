@@ -608,6 +608,7 @@ Raw_Quaternion256_Vector_Scalar :: struct {vector: [3]f64, scalar: f64}
 		WASI,
 		JS,
 		Orca,
+		PSX,
 		Freestanding,
 	}
 */
@@ -624,6 +625,7 @@ Odin_OS_Type :: type_of(ODIN_OS)
 		wasm32,
 		wasm64p32,
 		riscv64,
+		mips32le,
 	}
 */
 Odin_Arch_Type :: type_of(ODIN_ARCH)
@@ -638,6 +640,7 @@ ALL_ODIN_ARCH_TYPES :: Odin_Arch_Types{
 	.wasm32,
 	.wasm64p32,
 	.riscv64,
+	.mips32le,
 }
 
 /*
@@ -674,6 +677,7 @@ ALL_ODIN_OS_TYPES :: Odin_OS_Types{
 	.WASI,
 	.JS,
 	.Orca,
+	.PSX,
 	.Freestanding,
 }
 

@@ -1188,6 +1188,7 @@ gb_internal void init_universal(void) {
 			{"WASI",         TargetOs_wasi},
 			{"JS",           TargetOs_js},
 			{"Orca",         TargetOs_orca},
+			{"PSX",          TargetOs_psx},
 			{"Freestanding", TargetOs_freestanding},
 		};
 
@@ -1206,6 +1207,7 @@ gb_internal void init_universal(void) {
 			{"wasm32",    TargetArch_wasm32},
 			{"wasm64p32", TargetArch_wasm64p32},
 			{"riscv64",   TargetArch_riscv64},
+			{"mips32le",  TargetArch_mips32le},
 		};
 
 		auto fields = add_global_enum_type(str_lit("Odin_Arch_Type"), values, gb_count_of(values));

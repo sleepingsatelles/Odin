@@ -54,6 +54,9 @@ gb_internal String get_default_microarchitecture() {
 		//
 		// `arm1176jzf-s` is what clang picks by default for this same triple.
 		default_march = str_lit("arm1176jzf-s");
+	} else if (build_context.metrics.arch == TargetArch_mips32le) {
+		// The PS1's R3000A is a MIPS I core.
+		default_march = str_lit("mips1");
 	}
 
 	return default_march;
@@ -110,6 +113,18 @@ gb_internal String get_default_features() {
 			}
 
 			return features;
+		}
+	}
+
+	if (bc->metrics.arch == TargetArch_mips32le) {
+		// The R3000A has no FPU and PSX executables are statically linked with
+		// no GOT, so soft floats and no ABI calls are required for correct
+		// mips1 codegen.
+		String features = str_lit("soft-float,noabicalls");
+		if (bc->target_features_string.len > 0) {
+			bc->target_features_string = concatenate3_strings(permanent_allocator(), features, str_lit(","), bc->target_features_string);
+		} else {
+			bc->target_features_string = features;
 		}
 	}
 
@@ -3123,6 +3138,21 @@ gb_internal bool lb_generate_code(lbGenerator *gen) {
 		LLVMInitializeARMAsmParser();
 		LLVMInitializeARMDisassembler();
 		break;
+	case TargetArch_mips32le: {
+		LLVMInitializeMipsTargetInfo();
+		LLVMInitializeMipsTarget();
+		LLVMInitializeMipsTargetMC();
+		LLVMInitializeMipsAsmPrinter();
+		LLVMInitializeMipsAsmParser();
+		LLVMInitializeMipsDisassembler();
+		if (build_context.metrics.os == TargetOs_psx) {
+			// The R3000A has no trap-on-condition instructions (MIPS II+),
+			// so the Mips backend must not emit `teq` after integer division.
+			char const *args[] = {"odin", "-mno-check-zero-division"};
+			LLVMParseCommandLineOptions(gb_count_of(args), args, nullptr);
+		}
+		break;
+	}
 	default:
 		GB_PANIC("Unimplemented LLVM target initialization");
 		break;
@@ -3469,7 +3499,11 @@ gb_internal bool lb_generate_code(lbGenerator *gen) {
 
 		if (is_foreign) {
 			LLVMSetLinkage(g.value, LLVMExternalLinkage);
-			LLVMSetDLLStorageClass(g.value, LLVMDLLImportStorageClass);
+			if (build_context.metrics.os == TargetOs_windows) {
+				// DLL-import indirection only exists on COFF; on ELF targets it
+				// would emit dangling __imp_ symbol references.
+				LLVMSetDLLStorageClass(g.value, LLVMDLLImportStorageClass);
+			}
 			LLVMSetExternallyInitialized(g.value, true);
 			lb_add_foreign_library_path(m, e->Variable.foreign_library);
 		} else if (LLVMGetInitializer(g.value) == nullptr) {

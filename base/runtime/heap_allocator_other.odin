@@ -1,4 +1,4 @@
-#+build js, wasi, freestanding
+#+build js, wasi, freestanding, psx
 #+private
 package runtime
 

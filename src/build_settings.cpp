@@ -25,6 +25,8 @@ enum TargetOsKind : u16 {
 	TargetOs_js,
 	TargetOs_orca,
 
+	TargetOs_psx,
+
 	TargetOs_freestanding,
 
 	TargetOs_COUNT,
@@ -43,6 +45,8 @@ gb_global String target_os_names[TargetOs_COUNT] = {
 	str_lit("js"),
 	str_lit("orca"),
 
+	str_lit("psx"),
+
 	str_lit("freestanding"),
 };
 
@@ -56,6 +60,7 @@ enum TargetArchKind : u16 {
 	TargetArch_wasm32,
 	TargetArch_wasm64p32,
 	TargetArch_riscv64,
+	TargetArch_mips32le,
 
 	TargetArch_COUNT,
 };
@@ -69,6 +74,7 @@ gb_global String target_arch_names[TargetArch_COUNT] = {
 	str_lit("wasm32"),
 	str_lit("wasm64p32"),
 	str_lit("riscv64"),
+	str_lit("mips32le"),
 };
 
 enum TargetEndianKind : u8 {
@@ -140,13 +146,15 @@ struct MicroarchFeatureList {
 #include "build_settings_microarch.cpp"
 
 gb_global TargetEndianKind target_endians[TargetArch_COUNT] = {
-	TargetEndian_Little,
-	TargetEndian_Little,
-	TargetEndian_Little,
-	TargetEndian_Little,
-	TargetEndian_Little,
-	TargetEndian_Little,
-	TargetEndian_Little,
+	TargetEndian_Little, // Invalid
+	TargetEndian_Little, // amd64
+	TargetEndian_Little, // i386
+	TargetEndian_Little, // arm32
+	TargetEndian_Little, // arm64
+	TargetEndian_Little, // wasm32
+	TargetEndian_Little, // wasm64p32
+	TargetEndian_Little, // riscv64
+	TargetEndian_Little, // mips32le
 };
 
 #ifndef ODIN_VERSION_RAW
@@ -900,6 +908,14 @@ gb_global TargetMetrics target_freestanding_riscv64 = {
 	str_lit("riscv64-unknown-gnu"),
 };
 
+// Sony PlayStation 1: MIPS R3000A (mips1), 32-bit little-endian, no FPU, O32 ABI.
+gb_global TargetMetrics target_psx_mips32le = {
+	TargetOs_psx,
+	TargetArch_mips32le,
+	4, 4, 8, 16,
+	str_lit("mipsel-sony-psx"),
+};
+
 
 struct NamedTargetMetrics {
 	String name;
@@ -945,6 +961,8 @@ gb_global NamedTargetMetrics named_targets[] = {
 	{ str_lit("freestanding_arm32"), &target_freestanding_arm32 },
 
 	{ str_lit("freestanding_riscv64"), &target_freestanding_riscv64 },
+
+	{ str_lit("psx_mips32le"), &target_psx_mips32le },
 };
 
 gb_global NamedTargetMetrics *selected_target_metrics;
@@ -1864,7 +1882,7 @@ gb_internal void init_build_context(TargetMetrics *cross_target, Subtarget subta
 		}
 	}
 
-	if (bc->metrics.os == TargetOs_freestanding) {
+	if (bc->metrics.os == TargetOs_freestanding || bc->metrics.os == TargetOs_psx) {
 		bc->no_entry_point = true;
 	} else {
 		if (bc->no_rtti) {
@@ -1937,6 +1955,11 @@ gb_internal void init_build_context(TargetMetrics *cross_target, Subtarget subta
 		// NOTE(laytan): didn't seem to work without this.
 		if (bc->reloc_mode == RelocMode_Default) {
 			bc->reloc_mode = RelocMode_PIC;
+		}
+	} else if (metrics->os == TargetOs_psx) {
+		// PS1 executables are loaded at a fixed address with no dynamic linker.
+		if (bc->reloc_mode == RelocMode_Default) {
+			bc->reloc_mode = RelocMode_Static;
 		}
 	} else if (metrics->os == TargetOs_linux && subtarget == Subtarget_Android) {
 		switch (metrics->arch) {
@@ -2131,7 +2154,7 @@ gb_internal void init_build_context(TargetMetrics *cross_target, Subtarget subta
 		}
 	}
 
-	if (bc->metrics.os == TargetOs_freestanding) {
+	if (bc->metrics.os == TargetOs_freestanding || bc->metrics.os == TargetOs_psx) {
 		bc->ODIN_DEFAULT_TO_NIL_ALLOCATOR = !bc->ODIN_DEFAULT_TO_PANIC_ALLOCATOR;
 	}
 }
@@ -2265,6 +2288,7 @@ gb_internal String infer_object_extension_from_build_context() {
 		case TargetOs_linux:
 
 		case TargetOs_freestanding:
+		case TargetOs_psx:
 			switch (build_context.metrics.abi) {
 			default:
 			case TargetABI_Default:

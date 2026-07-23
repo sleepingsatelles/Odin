@@ -11,6 +11,7 @@ archs = [
 	("wasm32",    "js_wasm32",     "wasm32-js-js",        [], []),
 	("wasm64p32", "js_wasm64p32",  "wasm32-js-js",        [], []),
 	("riscv64",   "linux_riscv64", "riscv64-linux-gnu",   [], []),
+	("mips32le",  "psx_mips32le",  "mipsel-sony-psx",     [], []),
 ];
 
 SEEKING_CPUS     = 0

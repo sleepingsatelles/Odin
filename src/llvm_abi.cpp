@@ -2273,6 +2273,95 @@ namespace lbAbiArm32 {
 	}
 };
 
+// MIPS O32, 32-bit little-endian (Sony PlayStation 1, R3000A, soft-float).
+namespace lbAbiMips32 {
+	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention);
+	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined);
+
+	gb_internal LB_ABI_INFO(abi_info) {
+		LLVMContextRef c = m->ctx;
+		lbFunctionType *ft = permanent_alloc_item<lbFunctionType>();
+		ft->ctx = c;
+		ft->args = compute_arg_types(c, arg_types, arg_count, calling_convention);
+		ft->ret = compute_return_type(c, return_type, return_is_defined);
+		ft->calling_convention = calling_convention;
+		return ft;
+	}
+
+	gb_internal bool is_register(LLVMTypeRef type, bool is_return) {
+		LLVMTypeKind kind = LLVMGetTypeKind(type);
+		switch (kind) {
+		case LLVMHalfTypeKind:
+		case LLVMFloatTypeKind:
+		case LLVMDoubleTypeKind:
+			// Soft-float: LLVM lowers these into GPRs.
+			return true;
+		case LLVMIntegerTypeKind:
+			return lb_sizeof(type) <= 4;
+		case LLVMFunctionTypeKind:
+			return true;
+		case LLVMPointerTypeKind:
+			return true;
+		case LLVMVectorTypeKind:
+			return true;
+		}
+		return false;
+	}
+
+	gb_internal lbArgType non_struct(LLVMContextRef c, LLVMTypeRef type, bool is_return) {
+		LLVMAttributeRef attr = nullptr;
+		LLVMTypeRef i1 = LLVMInt1TypeInContext(c);
+		if (type == i1) {
+			attr = lb_create_enum_attribute(c, "zeroext");
+		}
+		return lb_arg_type_direct(type, nullptr, nullptr, attr);
+	}
+
+	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention) {
+		auto args = array_make<lbArgType>(lb_function_type_args_allocator(), arg_count);
+
+		for (unsigned i = 0; i < arg_count; i++) {
+			LLVMTypeRef t = arg_types[i];
+			if (is_register(t, false)) {
+				args[i] = non_struct(c, t, false);
+			} else {
+				i64 sz = lb_sizeof(t);
+				// O32: aggregates up to 8 bytes travel in registers,
+				// anything larger is passed by reference.
+				if (is_calling_convention_odin(calling_convention) && sz > 8) {
+					args[i] = lb_arg_type_indirect(t, nullptr);
+				} else if (sz <= 4) {
+					args[i] = lb_arg_type_direct(t, LLVMIntTypeInContext(c, 32), nullptr, nullptr);
+				} else if (sz <= 8) {
+					args[i] = lb_arg_type_direct(t, llvm_array_type(LLVMIntTypeInContext(c, 32), 2), nullptr, nullptr);
+				} else {
+					args[i] = lb_arg_type_indirect(t, nullptr);
+				}
+			}
+		}
+		return args;
+	}
+
+	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined) {
+		if (!return_is_defined) {
+			return lb_arg_type_direct(LLVMVoidTypeInContext(c));
+		} else if (!is_register(return_type, true)) {
+			i64 sz = lb_sizeof(return_type);
+			switch (sz) {
+			case 1:         return lb_arg_type_direct(return_type, LLVMIntTypeInContext(c, 8), nullptr, nullptr);
+			case 2:         return lb_arg_type_direct(return_type, LLVMIntTypeInContext(c, 16), nullptr, nullptr);
+			case 3: case 4: return lb_arg_type_direct(return_type, LLVMIntTypeInContext(c, 32), nullptr, nullptr);
+			case 5: case 6: case 7: case 8:
+				// v0:v1 register pair.
+				return lb_arg_type_direct(return_type, llvm_array_type(LLVMIntTypeInContext(c, 32), 2), nullptr, nullptr);
+			}
+			LLVMAttributeRef attr = lb_create_enum_attribute_with_type(c, "sret", return_type);
+			return lb_arg_type_indirect(return_type, attr);
+		}
+		return non_struct(c, return_type, true);
+	}
+};
+
 namespace lbAbiRiscv64 {
 
 	gb_internal bool is_register(LLVMTypeRef type) {
@@ -2743,6 +2832,8 @@ gb_internal LB_ABI_INFO(lb_get_abi_info_internal) {
 		return lbAbiWasm::abi_info(m, arg_types, arg_count, return_type, return_is_defined, return_is_tuple, calling_convention, original_type);
 	case TargetArch_riscv64:
 		return lbAbiRiscv64::abi_info(m, arg_types, arg_count, return_type, return_is_defined, return_is_tuple, calling_convention, original_type);
+	case TargetArch_mips32le:
+		return lbAbiMips32::abi_info(m, arg_types, arg_count, return_type, return_is_defined, return_is_tuple, calling_convention, original_type);
 	}
 
 	GB_PANIC("Unsupported ABI");
