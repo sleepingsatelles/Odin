@@ -241,7 +241,7 @@ operand_matches_inline :: #force_inline proc "contextless" (
 		return op.kind == .REGISTER && reg_class(op.reg) == REG_VFPU
 	case .MSA_VEC:
 		return op.kind == .REGISTER && reg_class(op.reg) == REG_MSA
-	case .IMM5, .IMM16S, .IMM16U, .IMM20, .IMM26, .SEL, .FCC,
+	case .IMM5, .IMM16S, .IMM16U, .IMM20, .IMM25, .IMM26, .SEL, .FCC,
 		 .GTE_SF, .GTE_MX, .GTE_V, .GTE_CV, .GTE_LM:
 		return op.kind == .IMMEDIATE
 	case .REL16, .REL21, .REL26, .REL_J26, .REL19, .REL18:
@@ -293,6 +293,10 @@ pack_operand_inline :: #force_inline proc(
 		return (u32(op.immediate) & 0x1F) << 6
 	case .IMM_20:
 		return (u32(op.immediate) & 0xFFFFF) << 6
+	case .COFUN_25:
+		// The COP2 escape: bits 24-0 verbatim. Bit 25 is the CO flag and belongs to the
+		// form's static pattern, so it is masked off here rather than taken from the operand.
+		return u32(op.immediate) & 0x1FFFFFF
 	case .IMM_26:
 		// J/JAL use this with a RELATIVE operand (label target).
 		// SYSCALL/BREAK/SDBBP use IMM_20 instead, so IMM_26 with an

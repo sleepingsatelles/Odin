@@ -120,7 +120,7 @@ sbprint :: proc(
 						strings.write_byte(sb, ' ')
 					}
 				}
-				write_operand(sb, &inst.ops[slot], &display, opts)
+				write_operand(sb, &inst.ops[slot], &display, opts, inst.mnemonic == .COP2)
 			}
 		}
 		strings.write_string(sb, opts.separator)
@@ -417,6 +417,8 @@ write_operand :: proc(
 	op:      ^Operand,
 	display: ^isa.Label_Display,
 	opts:    ^Print_Options,
+	// The COP2 cofun is a packed bitfield (sf/mx/v/cv/lm), so decimal tells the reader nothing.
+	hex_immediate: bool = false,
 ) {
 	switch op.kind {
 	case .NONE:
@@ -426,7 +428,11 @@ write_operand :: proc(
 		write_register(sb, op.reg, opts.uppercase)
 
 	case .IMMEDIATE:
-		write_signed_decimal(sb, op.immediate)
+		if hex_immediate {
+			isa.print_hex(sb, u64(op.immediate), opts)
+		} else {
+			write_signed_decimal(sb, op.immediate)
+		}
 
 	case .MEMORY:
 		write_signed_decimal(sb, i64(op.mem.disp))

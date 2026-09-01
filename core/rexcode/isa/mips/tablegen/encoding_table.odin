@@ -545,6 +545,11 @@ ENCODING_TABLE := #partial [Mnemonic][]Encoding{
     // canonical fields (opcode+CO+funct) so the encoder emits a clean
     // form and the decoder accepts any cofun-variant.
 
+    // The generic escape: opcode + CO fixed, the whole 25-bit cofun left to the operand. Its mask is
+    // the least specific in the COP2 space, and entries are sorted most-specific-mask-first, so every
+    // named GTE op below still decodes as itself and only an unrecognised cofun lands here.
+    .COP2  = { {.COP2,  {.IMM25,.NONE,.NONE,.NONE}, {.COFUN_25,.NONE,.NONE,.NONE}, 0x4A000000, 0xFE000000, .GTE_PS1, {}} },
+
     // Standard COP2 moves (also used to address GTE data/control regs).
     .MFC2  = { {.MFC2,  {.GPR,.CP2_REG,.NONE,.NONE},  {.RT,.RD,.NONE,.NONE}, 0x48000000, 0xFFE007FF, .GTE_PS1, {}} },
     .CFC2  = { {.CFC2,  {.GPR,.CP2_CTRL,.NONE,.NONE}, {.RT,.RD,.NONE,.NONE}, 0x48400000, 0xFFE007FF, .GTE_PS1, {}} },

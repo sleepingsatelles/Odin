@@ -250,6 +250,8 @@ extract_operand_inline :: #force_inline proc "contextless" (
 		return Operand{immediate = i64((word >> 6) & 0x1F), kind = .IMMEDIATE, size = 1}
 	case .IMM_20:
 		return Operand{immediate = i64((word >> 6) & 0xFFFFF), kind = .IMMEDIATE, size = 4}
+	case .COFUN_25:
+		return Operand{immediate = i64(word & 0x1FFFFFF), kind = .IMMEDIATE, size = 4}
 	case .IMM_26:
 		if ot == .REL_J26 {
 			// J-type: target_addr = ((PC+4) & 0xF0000000) | (field << 2).

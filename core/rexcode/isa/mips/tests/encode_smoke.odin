@@ -322,6 +322,32 @@ run_encoder_tests :: proc() {
 		check_word("GTE: RTPS",     load_word_be(code[:], 0), 0x4A000001)
 	}
 
+	// ---- 11. GTE: the generic cop2 escape ---------------------------------
+	//   The named GTE forms pin sf/mx/v/cv/lm to zero. Real PS1 code runs these with
+	//   sf=1 and, for the NC* family, lm=1, so check the cofun reaches bits 24-0 intact
+	//   against the words a Psy-Q toolchain emits for the same operations.
+	{
+		cases := []struct{cofun: i64, want: u32, note: string}{
+			{0x0180001, 0x4A180001, "cop2: rtps sf=1"},
+			{0x0280030, 0x4A280030, "cop2: rtpt sf=1"},
+			{0x108041B, 0x4B08041B, "cop2: nccs sf=1 lm=1"},
+			{0x1400006, 0x4B400006, "cop2: nclip"},
+			{0x158002D, 0x4B58002D, "cop2: avsz3"},
+		}
+		for c in cases {
+			clear(&relocs)
+			clear(&errors)
+			for i in 0..<len(code) { code[i] = 0 }
+
+			inst := mips.Instruction{mnemonic = .COP2, operand_count = 1, length = 4}
+			inst.ops[0] = mips.op_imm(c.cofun, 4)
+
+			_, success := mips.encode({inst}, nil, code[:], &relocs, &errors)
+			check_bool(c.note, success, true)
+			check_word(c.note, load_word_be(code[:], 0), c.want)
+		}
+	}
+
 	fmt.println()
 	fmt.printfln("==> encoder: %d passed, %d failed", epasses, efailures)
 	if efailures > 0 { os.exit(1) }

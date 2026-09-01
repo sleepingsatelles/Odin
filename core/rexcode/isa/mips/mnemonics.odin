@@ -248,6 +248,12 @@ Mnemonic :: enum u16 {
 	// PS1 GTE (COP2) — Geometry Transformation Engine
 	// -------------------------------------------------------------------------
 
+	// Generic COP2 escape: the whole 25-bit cofun field as one immediate. Every named GTE op below
+	// fixes only its 6-bit funct and encodes sf/mx/v/cv/lm as zero, which is the canonical form but
+	// not the one real PS1 code uses -- `rtps` is conventionally issued with sf=1. `cop2 0x0180001`
+	// expresses any variant, and matches how GNU as and the Psy-Q macros write these.
+	COP2,
+
 	// Standard COP2 moves (GTE registers via these)
 	MFC2, MTC2, CFC2, CTC2, LWC2, SWC2,
 	LDC2, SDC2,                    // LDC2/SDC2 exist on MIPS II+; PS1 R3000A does not implement

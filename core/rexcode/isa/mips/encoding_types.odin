@@ -93,6 +93,12 @@ FEATURES_ALL :: ~Feature_Set{}
 // extension (PS1 GTE, PS2 MMI/VU, PSP VFPU), so e.g. opcode 0x37 decodes as `LD`, not `vfim.s`.
 FEATURES_MIPS_III :: Feature_Set{.MIPS_I, .MIPS_II, .MIPS_III, .COP0, .FPU}
 
+// The Sony PlayStation 1's LSI CoreWare CW33300 (an R3000A derivative): MIPS I only, plus COP0 and
+// the GTE on COP2. There is no FPU, and nothing from MIPS II exists -- no LL/SC, no trap-on-condition,
+// no branch-likely -- so a `teq` or a `bnel` is rejected rather than silently encoded for a core that
+// would take a Reserved Instruction exception on it.
+FEATURES_PS1 :: Feature_Set{.MIPS_I, .COP0, .GTE_PS1}
+
 Encoding_Flags :: bit_field u8 {
 	delay_slot:  bool | 1,   // branch with a one-instruction delay slot
 	likely:      bool | 1,   // *L variants: nullify delay slot if not taken
@@ -133,6 +139,7 @@ Operand_Type :: enum u8 {
 	IMM16U,              // unsigned (zero-extended) 16-bit
 	IMM20,               // 20-bit SYSCALL/BREAK/SDBBP code
 	IMM26,               // 26-bit J-type target word
+	IMM25,               // 25-bit COP2 cofun field (the generic `cop2` escape)
 	SEL,                 // CP0 selector (3 bits, R2+)
 
 	// PC-relative branch targets
@@ -173,6 +180,7 @@ Operand_Encoding :: enum u8 {
 	IMM_5,         // bits 10-6 (same slot as SHAMT)
 	IMM_20,        // bits 25-6 (SYSCALL/BREAK code)
 	IMM_26,        // bits 25-0 (J-type target word)
+	COFUN_25,      // bits 24-0 (COP2 cofun; bit 25 is the CO flag and stays static)
 
 	// Memory: implicit RS + IMM_16
 	OFFSET_BASE,
