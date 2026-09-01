@@ -6,12 +6,18 @@ _HAS_RAND_BYTES :: false
 
 // Writes go to the BIOS kernel TTY (A-table function 3Ch), which emulators
 // surface in their log window, so panic and assert messages are visible.
+//
+// The call needs the function number in $t1 and a jump to 0xA0, which the
+// structured assembler has no MIPS tables to express. The stub is assembled
+// by the psx toolchain instead and resolved at link time.
+@(default_calling_convention="c")
+foreign {
+	__odin_psx_tty_putchar :: proc(c: u32) ---
+}
+
 _stderr_write :: proc "contextless" (data: []byte) -> (int, _OS_Errno) {
 	for i in 0 ..< len(data) {
-		asm(u32, u32) #side_effects {
-			"move $$t2, $0\n\tmove $$a0, $1\n\tli $$t1, 0x3C\n\tjalr $$t2\n\tnop",
-			"r,r,~{$1},~{$2},~{$3},~{$4},~{$5},~{$6},~{$7},~{$8},~{$9},~{$10},~{$11},~{$12},~{$13},~{$14},~{$15},~{$24},~{$25},~{$31},~{memory}",
-		}(u32(0xA0), u32(data[i]))
+		__odin_psx_tty_putchar(u32(data[i]))
 	}
 	return len(data), 0
 }
