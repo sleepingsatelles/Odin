@@ -12,7 +12,7 @@ _HAS_RAND_BYTES :: false
 // else, hence the clobber list.
 @(private="file")
 bios_putchar :: asm(ch: u32) [
-	ch = %a0, fn: u32 = %t1, tgt: u32 = %t2,
+	arg: u32 = %a0, fn: u32 = %t1, tgt: u32 = %t2,
 	#volatile,
 	#clobber %at, #clobber %v0, #clobber %v1,
 	#clobber %a1, #clobber %a2, #clobber %a3,
@@ -20,6 +20,7 @@ bios_putchar :: asm(ch: u32) [
 	#clobber %t6, #clobber %t7, #clobber %t8, #clobber %t9,
 	#clobber %ra,
 ] {
+	move arg, ch;
 	li fn, 0x3C;
 	li tgt, 0xA0;
 	jalr %ra, tgt;

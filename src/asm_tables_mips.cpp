@@ -990,7 +990,7 @@ String const Asm_mips::pseudo_mnemonic_strings[Asm_mips::PSEUDO_MNEMONIC_COUNT] 
 Asm_mips::PseudoAlias const Asm_mips::pseudo_aliases[Asm_mips::PSEUDO_MNEMONIC_COUNT] = {
 	{}, // PM_INVALID
 	{Asm_mips::M_ADDU, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ARG1, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_NONE}, 0, 2}, // move
-	{Asm_mips::M_ADDIU, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_LIT, Asm_mips::AliasSrc_NONE}, 0, 2}, // li
+	{Asm_mips::M_ADDIU, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_ARG1, Asm_mips::AliasSrc_NONE}, 0, 2}, // li
 	{Asm_mips::M_SUB, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_ARG1, Asm_mips::AliasSrc_NONE}, 0, 2}, // neg
 	{Asm_mips::M_SUBU, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_ARG1, Asm_mips::AliasSrc_NONE}, 0, 2}, // negu
 	{Asm_mips::M_NOR, {Asm_mips::AliasSrc_ARG0, Asm_mips::AliasSrc_ARG1, Asm_mips::AliasSrc_ZERO, Asm_mips::AliasSrc_NONE}, 0, 2}, // not

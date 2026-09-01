@@ -321,6 +321,9 @@ struct lbAsmGenerate {
 		// Build the template text
 		u32 op_flags = this->default_operand_write_flags();
 		bool reverse = this->reverse_operand_order();
+		if (char const *prologue = this->template_prologue()) {
+			write_cstr(prologue);
+		}
 		for_array(i, tmpl_node->instructions) {
 			this->curr_instr_pos = cast(i32)i;
 
@@ -445,6 +448,10 @@ struct lbAsmGenerate {
 			sep();
 			clobber("~{", reg, "}");
 			string_set_update(&emitted_reg_clobbers, reg);
+		}
+
+		if (char const *epilogue = this->template_epilogue()) {
+			write_cstr(epilogue);
 		}
 
 		// Template-level clobbers derived from #clobber flags / #clobber memory.
@@ -579,6 +586,11 @@ struct lbAsmGenerate {
 	virtual void        write_instruction_mnemonic  (AstAsmInstruction *instr)                                            = 0; // name (+ any suffix / spelling fixup)
 	virtual void        write_memory_operand        (Slice<i32> const &op_number, AstAsmMemoryOperand *mem_op, u32 flags) = 0;
 	virtual String      flag_output_cc_suffix       (String const &pin_flag)                                              = 0;
+
+	// Assembler directives wrapping the whole template body, for a target that needs to put the
+	// assembler into a particular mode before its instructions are legal.
+	virtual char const *template_prologue() { return nullptr; }
+	virtual char const *template_epilogue() { return nullptr; }
 
 	// How a pinned register is spelled inside an LLVM inline-asm constraint. Most targets accept
 	// the architectural name ("{rax}", "{a0}") and can return it unchanged.
@@ -1197,6 +1209,12 @@ struct lbAsmGenerate_mips : lbAsmGenerate {
 	void write_instruction_mnemonic(AstAsmInstruction *instr) override {
 		this->write_string(instr->name->Ident.token.string);
 	}
+
+	// LLVM will happily allocate $at for a template operand, then warn that the assembler's own
+	// scratch register was used without '.set noat'. Nothing here relies on macro expansion, so
+	// the register is free to use; the directive says so and keeps the build quiet.
+	char const *template_prologue() override { return "\t.set push\n\t.set noat\n"; }
+	char const *template_epilogue() override { return "\n\t.set pop"; }
 
 	// LLVM's MIPS backend matches a constraint register only by number: "{$8}". Both "{$t0}" and
 	// "{t0}" fail to resolve and are quietly taken as $zero, so the operand would be discarded

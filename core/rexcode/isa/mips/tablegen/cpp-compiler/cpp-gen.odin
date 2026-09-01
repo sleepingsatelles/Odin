@@ -248,7 +248,7 @@ Pseudo :: struct {
 
 PSEUDOS :: []Pseudo{
 	{"move",  .ADDU,   {"ARG0", "ARG1", "ZERO", "NONE"}, 0, 2},
-	{"li",    .ADDIU,  {"ARG0", "ZERO", "LIT",  "NONE"}, 0, 2}, // lit slot takes the user's imm
+	{"li",    .ADDIU,  {"ARG0", "ZERO", "ARG1", "NONE"}, 0, 2},
 	{"neg",   .SUB,    {"ARG0", "ZERO", "ARG1", "NONE"}, 0, 2},
 	{"negu",  .SUBU,   {"ARG0", "ZERO", "ARG1", "NONE"}, 0, 2},
 	{"not",   .NOR,    {"ARG0", "ARG1", "ZERO", "NONE"}, 0, 2},
