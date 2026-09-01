@@ -232,7 +232,7 @@ struct lbAsmGenerate {
 				}
 			}
 			if (e.pin.len != 0) {
-				clobber("{", e.pin, "}");
+				clobber("{", this->pin_constraint_name(e.pin), "}");
 			} else {
 				raw(this->class_letter(e.reg_class));
 			}
@@ -277,7 +277,7 @@ struct lbAsmGenerate {
 				case AsmTemplateEntityDecl_Register:
 				case AsmTemplateEntityDecl_Memory:
 					if (e.pin.len != 0) {
-						clobber("{", e.pin, "}");
+						clobber("{", this->pin_constraint_name(e.pin), "}");
 					} else {
 						raw(this->class_letter(e.reg_class));
 					}
@@ -330,6 +330,9 @@ struct lbAsmGenerate {
 			Ast *instr_ = tmpl_node->instructions[i];
 			switch (instr_->kind) {
 			case_ast_node(instr, AsmInstruction, instr_);
+				if (this->write_whole_instruction(instr, op_number, op_flags)) {
+					break;
+				}
 				write_cstr("\t");
 				this->write_instruction_mnemonic(instr);
 				write_cstr(" ");
@@ -421,7 +424,7 @@ struct lbAsmGenerate {
 			switch (e.kind) {
 			case AsmTemplateEntityDecl_Register: // pinned -> real clobber
 				GB_ASSERT(e.pin.len != 0);
-				clobber("~{", e.pin, "}");
+				clobber("~{", this->pin_constraint_name(e.pin), "}");
 				string_set_update(&emitted_reg_clobbers, e.pin);
 				break;
 			case AsmTemplateEntityDecl_Memory:   // general memory clobber
@@ -576,6 +579,20 @@ struct lbAsmGenerate {
 	virtual void        write_instruction_mnemonic  (AstAsmInstruction *instr)                                            = 0; // name (+ any suffix / spelling fixup)
 	virtual void        write_memory_operand        (Slice<i32> const &op_number, AstAsmMemoryOperand *mem_op, u32 flags) = 0;
 	virtual String      flag_output_cc_suffix       (String const &pin_flag)                                              = 0;
+
+	// How a pinned register is spelled inside an LLVM inline-asm constraint. Most targets accept
+	// the architectural name ("{rax}", "{a0}") and can return it unchanged.
+	virtual String pin_constraint_name(String const &pin) {
+		return pin;
+	}
+
+	// Emit an entire instruction, bypassing the mnemonic/operand path. A target whose assembler
+	// cannot spell some instruction assembles it itself and writes the encoded word. Returning
+	// false leaves the instruction to the normal path.
+	virtual bool write_whole_instruction(AstAsmInstruction *instr, Slice<i32> const &op_number, u32 op_flags) {
+		gb_unused(instr); gb_unused(op_number); gb_unused(op_flags);
+		return false;
+	}
 
 };
 
@@ -1046,6 +1063,233 @@ struct lbAsmGenerate_riscv64 : lbAsmGenerate {
 			char c = cast(char)name.text[i];
 			write_char(c == '_' ? '.' : c);
 		}
+	}
+};
+
+struct lbAsmGenerate_mips : lbAsmGenerate {
+	bool reverse_operand_order() override {
+		return false;
+	}
+
+	u32 default_operand_write_flags() override {
+		return WriteOperandFlag_NONE;
+	}
+
+	char const *class_letter(AsmRegClass rc) override {
+		switch (rc) {
+		case AsmRegClass_Integer: return "r";
+		default:
+			// The only target is psx_mips32le, whose core has no FPU and no vector unit, so no
+			// other class can reach here: the table offers no operand slot that produces one.
+			GB_PANIC("asm: unknown reg class");
+			return "r";
+		}
+	}
+
+	bool is_indirect_control_transfer(AstAsmInstruction *instr) override {
+		return false;
+	}
+
+	// Bare integers, as on RISC-V: no '$' immediate prefix and no scale forms.
+	void write_constant_operand(Ast *op, u32 flags) override {
+		GB_ASSERT(op->tav.mode == Addressing_Constant);
+		op->tav.value = exact_value_to_integer(op->tav.value);
+		ExactValue ev = op->tav.value;
+		GB_ASSERT(ev.kind != ExactValue_Invalid);
+		switch (ev.kind) {
+		case ExactValue_Integer: {
+			GB_ASSERT((flags & (WriteOperandFlag_IsScale|WriteOperandFlag_IsScaleLog2)) == 0);
+			i64 val = exact_value_to_i64(ev);
+			if (flags & WriteOperandFlag_Negate) {
+				val = -val;
+			}
+			this->write_i64(val);
+			break;
+		}
+		case ExactValue_Float:
+			error(op, "Floating-point literals that cannot be represented as an integer are not supported within asm operands");
+			break;
+		default:
+			GB_PANIC("Unsupported asm immediate literal %s", expr_to_string(op));
+			break;
+		}
+	}
+
+	void write_operand(Slice<i32> const &op_number, Ast *op, u32 flags) override {
+		if (op->tav.mode == Addressing_Constant) {
+			this->write_constant_operand(op, flags);
+			return;
+		}
+		if (flags & WriteOperandFlag_Negate) {
+			flags &= ~WriteOperandFlag_Negate;
+			write_cstr("-");
+		}
+		switch (op->kind) {
+		case_ast_node(i, Ident, op);
+			Entity *e = entity_of_node(op);
+			auto *ed = entity_op(e);
+			// Every GPR is a full word with no named sub-registers, so a width-view of an operand
+			// is the same register: emit the source operand number.
+			i32 idx = (ed->view_of >= 0) ? op_number[ed->view_of] : op_number[ed->total_index];
+			GB_ASSERT(idx >= 0);
+			asm_string = gb_string_append_fmt(asm_string, "$%d", idx);
+		case_end;
+		case_ast_node(mem_op, AsmMemoryOperand, op);
+			this->write_memory_operand(op_number, mem_op, flags&~WriteOperandFlag_PrintPrefixes);
+		case_end;
+		case_ast_node(bl, BasicLit, op);
+			GB_PANIC("NOTE(bill): this should have been handled above");
+		case_end;
+		case_ast_node(label, AsmLabelDecl, op);
+			this->write_label(&label->name->Ident);
+		case_end;
+		case_ast_node(reg, AsmRegister, op);
+			// MIPS spells a hardware register '$t0'. A '$' in an LLVM asm template introduces an
+			// operand reference, so a literal one has to be doubled.
+			//
+			// LLVM knows the GPRs by name but has no names for the coprocessor files, so a cop0 or
+			// GTE register goes out as its number. The name still carries meaning on the Odin side:
+			// the checker has already confirmed the slot wanted a register from that file.
+			{
+				String rname = reg->name.string;
+				auto r = g_asm_mips.register_lookup(rname);
+				if (r != Asm_mips::REG_INVALID &&
+				    g_asm_mips.reg_class(g_asm_mips.register_codes[r]) != Asm_mips::REG_CLASS_GPR) {
+					asm_string = gb_string_append_fmt(asm_string, "$$%u", cast(unsigned)g_asm_mips.register_number(r));
+				} else {
+					write_cstr("$$");
+					this->write_string(rname);
+				}
+			}
+		case_end;
+		default:
+			GB_PANIC("TODO(bill): write_operand for '%s'", expr_to_string(op));
+			break;
+		}
+	}
+
+	// MIPS addressing is `offset(base)`: a signed 16-bit displacement and one base register.
+	void write_memory_operand(Slice<i32> const &op_number, AstAsmMemoryOperand *mem_op, u32 flags) override {
+		GB_ASSERT_MSG(mem_op->segment_override == nullptr, "asm: MIPS has no segment overrides");
+		GB_ASSERT_MSG(mem_op->index == nullptr && mem_op->scale == nullptr, "asm: MIPS memory operands have no index/scale");
+
+		if (mem_op->disp) {
+			u32 disp_flags = flags & ~WriteOperandFlag_PrintPrefixes;
+			if (mem_op->disp_op.kind == Token_Sub) {
+				disp_flags |= WriteOperandFlag_Negate;
+			}
+			this->write_operand(op_number, mem_op->disp, disp_flags);
+		}
+		write_cstr("(");
+		if (mem_op->base != nullptr) {
+			this->write_operand(op_number, mem_op->base, flags&~WriteOperandFlag_PrintPrefixes);
+		}
+		write_cstr(")");
+	}
+
+	// There is no condition-flags register: comparisons write a GPR or branch directly.
+	String flag_output_cc_suffix(String const &pin_flag) override {
+		return {};
+	}
+
+	// No mnemonic on this target carries a '.'; the FP forms that do are COP1, which the console
+	// does not have. The name goes through as written.
+	void write_instruction_mnemonic(AstAsmInstruction *instr) override {
+		this->write_string(instr->name->Ident.token.string);
+	}
+
+	// LLVM's MIPS backend matches a constraint register only by number: "{$8}". Both "{$t0}" and
+	// "{t0}" fail to resolve and are quietly taken as $zero, so the operand would be discarded
+	// with no diagnostic. The architectural name is translated here.
+	String pin_constraint_name(String const &pin) override {
+		auto r = g_asm_mips.register_lookup(pin);
+		if (r == Asm_mips::REG_INVALID) {
+			return pin;
+		}
+		gbString s = gb_string_make(permanent_allocator(), "$");
+		s = gb_string_append_fmt(s, "%u", cast(unsigned)g_asm_mips.register_number(r));
+		return make_string(cast(u8 const *)s, gb_string_length(s));
+	}
+
+	// Resolve an operand to the constant the encoder needs: a named register's hardware number, a
+	// pinned parameter's register number, or an immediate's value. Returns false when the value is
+	// only known after register allocation, which .word cannot wait for.
+	bool mips_operand_constant(Ast *op, u32 *value_) {
+		switch (op->kind) {
+		case Ast_AsmRegister: {
+			String name = op->AsmRegister.name.string;
+			auto r = g_asm_mips.register_lookup(name);
+			if (r == Asm_mips::REG_INVALID) {
+				return false;
+			}
+			*value_ = g_asm_mips.register_number(r);
+			return true;
+		}
+		case Ast_Ident: {
+			if (op->tav.mode == Addressing_Constant) {
+				*value_ = cast(u32)exact_value_to_i64(exact_value_to_integer(op->tav.value));
+				return true;
+			}
+			Entity *e = entity_of_node(op);
+			if (e == nullptr) {
+				return false;
+			}
+			auto *ed = entity_op(e);
+			if (ed == nullptr || ed->pin.len == 0) {
+				return false;
+			}
+			auto r = g_asm_mips.register_lookup(ed->pin);
+            if (r == Asm_mips::REG_INVALID) {
+				return false;
+			}
+			*value_ = g_asm_mips.register_number(r);
+			return true;
+		}
+		case Ast_BasicLit:
+			if (op->tav.mode == Addressing_Constant) {
+				*value_ = cast(u32)exact_value_to_i64(exact_value_to_integer(op->tav.value));
+				return true;
+			}
+			return false;
+		}
+		if (op->tav.mode == Addressing_Constant) {
+			*value_ = cast(u32)exact_value_to_i64(exact_value_to_integer(op->tav.value));
+			return true;
+		}
+		return false;
+	}
+
+	bool write_whole_instruction(AstAsmInstruction *instr, Slice<i32> const &op_number, u32 op_flags) override {
+		gb_unused(op_number);
+		gb_unused(op_flags);
+
+		String name = instr->name->Ident.token.string;
+		u16 m = cast(u16)g_asm_mips.mnemonic_lookup(name);
+		if (m == Asm_mips::M_INVALID) {
+			return false; // a pseudo-instruction; it expands to something LLVM can spell
+		}
+		if (!g_asm_mips.needs_manual_encoding(m)) {
+			return false;
+		}
+
+		auto forms = g_asm_mips.encoding_forms(m);
+		GB_ASSERT(forms.count > 0);
+		auto const &form = forms[0];
+
+		u32 word = form.bits;
+		for (isize k = 0; k < instr->operands.count && k < 4; k++) {
+			u32 value = 0;
+			if (!mips_operand_constant(instr->operands[k], &value)) {
+				error(instr->operands[k],
+				      "'%.*s' has to be assembled by the compiler because LLVM cannot spell it, so operand-%td must be known before register allocation: give it a named register or pin the parameter to one (e.g. '[v: u32 = %%t0]')",
+				      LIT(name), k);
+				return true;
+			}
+			word |= g_asm_mips.encode_operand_field(form.enc[k], value);
+		}
+
+		asm_string = gb_string_append_fmt(asm_string, "\t.word 0x%08X", word);
+		return true;
 	}
 };
 
@@ -1596,6 +1840,7 @@ gb_internal lbValue lb_emit_asm_template_call(lbProcedure *p, Entity *entity, Ar
 	lbAsmGenerate_amd64   generator_amd64   = {};
 	lbAsmGenerate_arm64   generator_arm64 = {};
 	lbAsmGenerate_riscv64 generator_riscv64 = {};
+	lbAsmGenerate_mips    generator_mips    = {};
 	lbAsmGenerate *generator = nullptr;
 	if (build_context.metrics.arch == TargetArch_amd64) {
 		generator = &generator_amd64;
@@ -1603,6 +1848,8 @@ gb_internal lbValue lb_emit_asm_template_call(lbProcedure *p, Entity *entity, Ar
 		generator = &generator_arm64;
 	} else if (build_context.metrics.arch == TargetArch_riscv64) {
 		generator = &generator_riscv64;
+	} else if (build_context.metrics.arch == TargetArch_mips32le) {
+		generator = &generator_mips;
 	} else {
 		compiler_error("Architecture does not support asm templates, yet");
 	}

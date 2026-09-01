@@ -1453,8 +1453,13 @@ gb_internal bool check_mnemonic(AsmCtx *asm_ctx, CheckerContext *ctx, Entity *tm
 	for_array(form_index, forms) {
 		auto &form = forms[form_index];
 
-		if (is_pseudo && cast(int)form.explicit_count() < target_explicit_count) {
-			continue;
+		if (is_pseudo) {
+			// An alias supplies the slots the user does not: `mv rd, rs` is `addi rd, rs, 0`, two
+			// operands against a three-operand form. Its arity is alias.nargs, checked against
+			// min_count/max_count below, so the form only has to be wide enough to hold it.
+			if (cast(int)form.explicit_count() < target_explicit_count) {
+				continue;
+			}
 		} else if (operands.count != cast(int)form.explicit_count()) {
 			continue;
 		}
@@ -3015,6 +3020,8 @@ gb_internal void check_asm_template_from_entity(CheckerContext *c, Entity *e, De
 		check_asm_template(&g_asm_riscv, c, e, d);
 	} else if (build_context.metrics.arch == TargetArch_arm64) {
 		check_asm_template(&g_asm_arm64, c, e, d);
+	} else if (build_context.metrics.arch == TargetArch_mips32le) {
+		check_asm_template(&g_asm_mips, c, e, d);
 	} else {
 		error(e->token, "asm templates are not currently supported for this target");
 	}
