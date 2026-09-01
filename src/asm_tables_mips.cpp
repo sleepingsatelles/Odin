@@ -39,23 +39,24 @@ struct Asm_mips {
 	static const u16 REG_CLASS_GPR  = 0x0100; // $0..$31
 	static const u16 REG_CLASS_CP0  = 0x0200; // system control coprocessor
 	static const u16 REG_CLASS_CP2D = 0x0300; // GTE data registers
-	static const u16 REG_CLASS_CP2C = 0x0400; // GTE control registers
+	static const u16 REG_CLASS_CP2C    = 0x0400; // GTE control registers
+	static const u16 REG_CLASS_SPECIAL = 0x0500; // HI/LO, the multiply/divide result pair
 
 	enum Register : u16 {
 		REG_INVALID, REG_ZERO, REG_AT, REG_V0, REG_V1, REG_A0, REG_A1, REG_A2, 
 		REG_A3, REG_T0, REG_T1, REG_T2, REG_T3, REG_T4, REG_T5, REG_T6, 
 		REG_T7, REG_S0, REG_S1, REG_S2, REG_S3, REG_S4, REG_S5, REG_S6, 
 		REG_S7, REG_T8, REG_T9, REG_K0, REG_K1, REG_GP, REG_SP, REG_FP, 
-		REG_RA, REG_C0_INDEX, REG_C0_RANDOM, REG_C0_ENTRYLO, REG_C0_CONTEXT, REG_C0_BADVADDR, REG_C0_ENTRYHI, REG_C0_SR, 
-		REG_C0_CAUSE, REG_C0_EPC, REG_C0_PRID, REG_C2D_VXY0, REG_C2D_VZ0, REG_C2D_VXY1, REG_C2D_VZ1, REG_C2D_VXY2, 
-		REG_C2D_VZ2, REG_C2D_RGBC, REG_C2D_OTZ, REG_C2D_IR0, REG_C2D_IR1, REG_C2D_IR2, REG_C2D_IR3, REG_C2D_SXY0, 
-		REG_C2D_SXY1, REG_C2D_SXY2, REG_C2D_SXYP, REG_C2D_SZ0, REG_C2D_SZ1, REG_C2D_SZ2, REG_C2D_SZ3, REG_C2D_RGB0, 
-		REG_C2D_RGB1, REG_C2D_RGB2, REG_C2D_RES1, REG_C2D_MAC0, REG_C2D_MAC1, REG_C2D_MAC2, REG_C2D_MAC3, REG_C2D_IRGB, 
-		REG_C2D_ORGB, REG_C2D_LZCS, REG_C2D_LZCR, REG_C2C_R11R12, REG_C2C_R13R21, REG_C2C_R22R23, REG_C2C_R31R32, REG_C2C_R33, 
-		REG_C2C_TRX, REG_C2C_TRY, REG_C2C_TRZ, REG_C2C_L11L12, REG_C2C_L13L21, REG_C2C_L22L23, REG_C2C_L31L32, REG_C2C_L33, 
-		REG_C2C_RBK, REG_C2C_GBK, REG_C2C_BBK, REG_C2C_LR1LR2, REG_C2C_LR3LG1, REG_C2C_LG2LG3, REG_C2C_LB1LB2, REG_C2C_LB3, 
-		REG_C2C_RFC, REG_C2C_GFC, REG_C2C_BFC, REG_C2C_OFX, REG_C2C_OFY, REG_C2C_H, REG_C2C_DQA, REG_C2C_DQB, 
-		REG_C2C_ZSF3, REG_C2C_ZSF4, REG_C2C_FLAG, 
+		REG_RA, REG_SP_HI, REG_SP_LO, REG_C0_INDEX, REG_C0_RANDOM, REG_C0_ENTRYLO, REG_C0_CONTEXT, REG_C0_BADVADDR, 
+		REG_C0_ENTRYHI, REG_C0_SR, REG_C0_CAUSE, REG_C0_EPC, REG_C0_PRID, REG_C2D_VXY0, REG_C2D_VZ0, REG_C2D_VXY1, 
+		REG_C2D_VZ1, REG_C2D_VXY2, REG_C2D_VZ2, REG_C2D_RGBC, REG_C2D_OTZ, REG_C2D_IR0, REG_C2D_IR1, REG_C2D_IR2, 
+		REG_C2D_IR3, REG_C2D_SXY0, REG_C2D_SXY1, REG_C2D_SXY2, REG_C2D_SXYP, REG_C2D_SZ0, REG_C2D_SZ1, REG_C2D_SZ2, 
+		REG_C2D_SZ3, REG_C2D_RGB0, REG_C2D_RGB1, REG_C2D_RGB2, REG_C2D_RES1, REG_C2D_MAC0, REG_C2D_MAC1, REG_C2D_MAC2, 
+		REG_C2D_MAC3, REG_C2D_IRGB, REG_C2D_ORGB, REG_C2D_LZCS, REG_C2D_LZCR, REG_C2C_R11R12, REG_C2C_R13R21, REG_C2C_R22R23, 
+		REG_C2C_R31R32, REG_C2C_R33, REG_C2C_TRX, REG_C2C_TRY, REG_C2C_TRZ, REG_C2C_L11L12, REG_C2C_L13L21, REG_C2C_L22L23, 
+		REG_C2C_L31L32, REG_C2C_L33, REG_C2C_RBK, REG_C2C_GBK, REG_C2C_BBK, REG_C2C_LR1LR2, REG_C2C_LR3LG1, REG_C2C_LG2LG3, 
+		REG_C2C_LB1LB2, REG_C2C_LB3, REG_C2C_RFC, REG_C2C_GFC, REG_C2C_BFC, REG_C2C_OFX, REG_C2C_OFY, REG_C2C_H, 
+		REG_C2C_DQA, REG_C2C_DQB, REG_C2C_ZSF3, REG_C2C_ZSF4, REG_C2C_FLAG, 
 
 		REG_COUNT
 	};
@@ -458,6 +459,7 @@ struct Asm_mips {
 		case REG_CLASS_CP0:  return str_lit("cop0");
 		case REG_CLASS_CP2D: return str_lit("GTE data");
 		case REG_CLASS_CP2C: return str_lit("GTE control");
+		case REG_CLASS_SPECIAL: return str_lit("hi/lo");
 		}
 		return str_lit("hardware");
 	}
@@ -659,19 +661,20 @@ u16 const Asm_mips::register_codes[Asm_mips::REG_COUNT] = {
 	Asm_mips::REG_CLASS_GPR|11, Asm_mips::REG_CLASS_GPR|12, Asm_mips::REG_CLASS_GPR|13, Asm_mips::REG_CLASS_GPR|14, Asm_mips::REG_CLASS_GPR|15, Asm_mips::REG_CLASS_GPR|16, 
 	Asm_mips::REG_CLASS_GPR|17, Asm_mips::REG_CLASS_GPR|18, Asm_mips::REG_CLASS_GPR|19, Asm_mips::REG_CLASS_GPR|20, Asm_mips::REG_CLASS_GPR|21, Asm_mips::REG_CLASS_GPR|22, 
 	Asm_mips::REG_CLASS_GPR|23, Asm_mips::REG_CLASS_GPR|24, Asm_mips::REG_CLASS_GPR|25, Asm_mips::REG_CLASS_GPR|26, Asm_mips::REG_CLASS_GPR|27, Asm_mips::REG_CLASS_GPR|28, 
-	Asm_mips::REG_CLASS_GPR|29, Asm_mips::REG_CLASS_GPR|30, Asm_mips::REG_CLASS_GPR|31, Asm_mips::REG_CLASS_CP0|0, Asm_mips::REG_CLASS_CP0|1, Asm_mips::REG_CLASS_CP0|2, 
-	Asm_mips::REG_CLASS_CP0|4, Asm_mips::REG_CLASS_CP0|8, Asm_mips::REG_CLASS_CP0|10, Asm_mips::REG_CLASS_CP0|12, Asm_mips::REG_CLASS_CP0|13, Asm_mips::REG_CLASS_CP0|14, 
-	Asm_mips::REG_CLASS_CP0|15, Asm_mips::REG_CLASS_CP2D|0, Asm_mips::REG_CLASS_CP2D|1, Asm_mips::REG_CLASS_CP2D|2, Asm_mips::REG_CLASS_CP2D|3, Asm_mips::REG_CLASS_CP2D|4, 
-	Asm_mips::REG_CLASS_CP2D|5, Asm_mips::REG_CLASS_CP2D|6, Asm_mips::REG_CLASS_CP2D|7, Asm_mips::REG_CLASS_CP2D|8, Asm_mips::REG_CLASS_CP2D|9, Asm_mips::REG_CLASS_CP2D|10, 
-	Asm_mips::REG_CLASS_CP2D|11, Asm_mips::REG_CLASS_CP2D|12, Asm_mips::REG_CLASS_CP2D|13, Asm_mips::REG_CLASS_CP2D|14, Asm_mips::REG_CLASS_CP2D|15, Asm_mips::REG_CLASS_CP2D|16, 
-	Asm_mips::REG_CLASS_CP2D|17, Asm_mips::REG_CLASS_CP2D|18, Asm_mips::REG_CLASS_CP2D|19, Asm_mips::REG_CLASS_CP2D|20, Asm_mips::REG_CLASS_CP2D|21, Asm_mips::REG_CLASS_CP2D|22, 
-	Asm_mips::REG_CLASS_CP2D|23, Asm_mips::REG_CLASS_CP2D|24, Asm_mips::REG_CLASS_CP2D|25, Asm_mips::REG_CLASS_CP2D|26, Asm_mips::REG_CLASS_CP2D|27, Asm_mips::REG_CLASS_CP2D|28, 
-	Asm_mips::REG_CLASS_CP2D|29, Asm_mips::REG_CLASS_CP2D|30, Asm_mips::REG_CLASS_CP2D|31, Asm_mips::REG_CLASS_CP2C|0, Asm_mips::REG_CLASS_CP2C|1, Asm_mips::REG_CLASS_CP2C|2, 
-	Asm_mips::REG_CLASS_CP2C|3, Asm_mips::REG_CLASS_CP2C|4, Asm_mips::REG_CLASS_CP2C|5, Asm_mips::REG_CLASS_CP2C|6, Asm_mips::REG_CLASS_CP2C|7, Asm_mips::REG_CLASS_CP2C|8, 
-	Asm_mips::REG_CLASS_CP2C|9, Asm_mips::REG_CLASS_CP2C|10, Asm_mips::REG_CLASS_CP2C|11, Asm_mips::REG_CLASS_CP2C|12, Asm_mips::REG_CLASS_CP2C|13, Asm_mips::REG_CLASS_CP2C|14, 
-	Asm_mips::REG_CLASS_CP2C|15, Asm_mips::REG_CLASS_CP2C|16, Asm_mips::REG_CLASS_CP2C|17, Asm_mips::REG_CLASS_CP2C|18, Asm_mips::REG_CLASS_CP2C|19, Asm_mips::REG_CLASS_CP2C|20, 
-	Asm_mips::REG_CLASS_CP2C|21, Asm_mips::REG_CLASS_CP2C|22, Asm_mips::REG_CLASS_CP2C|23, Asm_mips::REG_CLASS_CP2C|24, Asm_mips::REG_CLASS_CP2C|25, Asm_mips::REG_CLASS_CP2C|26, 
-	Asm_mips::REG_CLASS_CP2C|27, Asm_mips::REG_CLASS_CP2C|28, Asm_mips::REG_CLASS_CP2C|29, Asm_mips::REG_CLASS_CP2C|30, Asm_mips::REG_CLASS_CP2C|31, 
+	Asm_mips::REG_CLASS_GPR|29, Asm_mips::REG_CLASS_GPR|30, Asm_mips::REG_CLASS_GPR|31, Asm_mips::REG_CLASS_SPECIAL|0, Asm_mips::REG_CLASS_SPECIAL|1, Asm_mips::REG_CLASS_CP0|0, 
+	Asm_mips::REG_CLASS_CP0|1, Asm_mips::REG_CLASS_CP0|2, Asm_mips::REG_CLASS_CP0|4, Asm_mips::REG_CLASS_CP0|8, Asm_mips::REG_CLASS_CP0|10, Asm_mips::REG_CLASS_CP0|12, 
+	Asm_mips::REG_CLASS_CP0|13, Asm_mips::REG_CLASS_CP0|14, Asm_mips::REG_CLASS_CP0|15, Asm_mips::REG_CLASS_CP2D|0, Asm_mips::REG_CLASS_CP2D|1, Asm_mips::REG_CLASS_CP2D|2, 
+	Asm_mips::REG_CLASS_CP2D|3, Asm_mips::REG_CLASS_CP2D|4, Asm_mips::REG_CLASS_CP2D|5, Asm_mips::REG_CLASS_CP2D|6, Asm_mips::REG_CLASS_CP2D|7, Asm_mips::REG_CLASS_CP2D|8, 
+	Asm_mips::REG_CLASS_CP2D|9, Asm_mips::REG_CLASS_CP2D|10, Asm_mips::REG_CLASS_CP2D|11, Asm_mips::REG_CLASS_CP2D|12, Asm_mips::REG_CLASS_CP2D|13, Asm_mips::REG_CLASS_CP2D|14, 
+	Asm_mips::REG_CLASS_CP2D|15, Asm_mips::REG_CLASS_CP2D|16, Asm_mips::REG_CLASS_CP2D|17, Asm_mips::REG_CLASS_CP2D|18, Asm_mips::REG_CLASS_CP2D|19, Asm_mips::REG_CLASS_CP2D|20, 
+	Asm_mips::REG_CLASS_CP2D|21, Asm_mips::REG_CLASS_CP2D|22, Asm_mips::REG_CLASS_CP2D|23, Asm_mips::REG_CLASS_CP2D|24, Asm_mips::REG_CLASS_CP2D|25, Asm_mips::REG_CLASS_CP2D|26, 
+	Asm_mips::REG_CLASS_CP2D|27, Asm_mips::REG_CLASS_CP2D|28, Asm_mips::REG_CLASS_CP2D|29, Asm_mips::REG_CLASS_CP2D|30, Asm_mips::REG_CLASS_CP2D|31, Asm_mips::REG_CLASS_CP2C|0, 
+	Asm_mips::REG_CLASS_CP2C|1, Asm_mips::REG_CLASS_CP2C|2, Asm_mips::REG_CLASS_CP2C|3, Asm_mips::REG_CLASS_CP2C|4, Asm_mips::REG_CLASS_CP2C|5, Asm_mips::REG_CLASS_CP2C|6, 
+	Asm_mips::REG_CLASS_CP2C|7, Asm_mips::REG_CLASS_CP2C|8, Asm_mips::REG_CLASS_CP2C|9, Asm_mips::REG_CLASS_CP2C|10, Asm_mips::REG_CLASS_CP2C|11, Asm_mips::REG_CLASS_CP2C|12, 
+	Asm_mips::REG_CLASS_CP2C|13, Asm_mips::REG_CLASS_CP2C|14, Asm_mips::REG_CLASS_CP2C|15, Asm_mips::REG_CLASS_CP2C|16, Asm_mips::REG_CLASS_CP2C|17, Asm_mips::REG_CLASS_CP2C|18, 
+	Asm_mips::REG_CLASS_CP2C|19, Asm_mips::REG_CLASS_CP2C|20, Asm_mips::REG_CLASS_CP2C|21, Asm_mips::REG_CLASS_CP2C|22, Asm_mips::REG_CLASS_CP2C|23, Asm_mips::REG_CLASS_CP2C|24, 
+	Asm_mips::REG_CLASS_CP2C|25, Asm_mips::REG_CLASS_CP2C|26, Asm_mips::REG_CLASS_CP2C|27, Asm_mips::REG_CLASS_CP2C|28, Asm_mips::REG_CLASS_CP2C|29, Asm_mips::REG_CLASS_CP2C|30, 
+	Asm_mips::REG_CLASS_CP2C|31, 
 };
 
 String const Asm_mips::register_strings[Asm_mips::REG_COUNT] = {
@@ -679,16 +682,16 @@ String const Asm_mips::register_strings[Asm_mips::REG_COUNT] = {
 	str_lit("a3"), str_lit("t0"), str_lit("t1"), str_lit("t2"), str_lit("t3"), str_lit("t4"), str_lit("t5"), str_lit("t6"), 
 	str_lit("t7"), str_lit("s0"), str_lit("s1"), str_lit("s2"), str_lit("s3"), str_lit("s4"), str_lit("s5"), str_lit("s6"), 
 	str_lit("s7"), str_lit("t8"), str_lit("t9"), str_lit("k0"), str_lit("k1"), str_lit("gp"), str_lit("sp"), str_lit("fp"), 
-	str_lit("ra"), str_lit("index"), str_lit("random"), str_lit("entrylo"), str_lit("context"), str_lit("badvaddr"), str_lit("entryhi"), str_lit("sr"), 
-	str_lit("cause"), str_lit("epc"), str_lit("prid"), str_lit("vxy0"), str_lit("vz0"), str_lit("vxy1"), str_lit("vz1"), str_lit("vxy2"), 
-	str_lit("vz2"), str_lit("rgbc"), str_lit("otz"), str_lit("ir0"), str_lit("ir1"), str_lit("ir2"), str_lit("ir3"), str_lit("sxy0"), 
-	str_lit("sxy1"), str_lit("sxy2"), str_lit("sxyp"), str_lit("sz0"), str_lit("sz1"), str_lit("sz2"), str_lit("sz3"), str_lit("rgb0"), 
-	str_lit("rgb1"), str_lit("rgb2"), str_lit("res1"), str_lit("mac0"), str_lit("mac1"), str_lit("mac2"), str_lit("mac3"), str_lit("irgb"), 
-	str_lit("orgb"), str_lit("lzcs"), str_lit("lzcr"), str_lit("r11r12"), str_lit("r13r21"), str_lit("r22r23"), str_lit("r31r32"), str_lit("r33"), 
-	str_lit("trx"), str_lit("try"), str_lit("trz"), str_lit("l11l12"), str_lit("l13l21"), str_lit("l22l23"), str_lit("l31l32"), str_lit("l33"), 
-	str_lit("rbk"), str_lit("gbk"), str_lit("bbk"), str_lit("lr1lr2"), str_lit("lr3lg1"), str_lit("lg2lg3"), str_lit("lb1lb2"), str_lit("lb3"), 
-	str_lit("rfc"), str_lit("gfc"), str_lit("bfc"), str_lit("ofx"), str_lit("ofy"), str_lit("h"), str_lit("dqa"), str_lit("dqb"), 
-	str_lit("zsf3"), str_lit("zsf4"), str_lit("flag"), 
+	str_lit("ra"), str_lit("hi"), str_lit("lo"), str_lit("index"), str_lit("random"), str_lit("entrylo"), str_lit("context"), str_lit("badvaddr"), 
+	str_lit("entryhi"), str_lit("sr"), str_lit("cause"), str_lit("epc"), str_lit("prid"), str_lit("vxy0"), str_lit("vz0"), str_lit("vxy1"), 
+	str_lit("vz1"), str_lit("vxy2"), str_lit("vz2"), str_lit("rgbc"), str_lit("otz"), str_lit("ir0"), str_lit("ir1"), str_lit("ir2"), 
+	str_lit("ir3"), str_lit("sxy0"), str_lit("sxy1"), str_lit("sxy2"), str_lit("sxyp"), str_lit("sz0"), str_lit("sz1"), str_lit("sz2"), 
+	str_lit("sz3"), str_lit("rgb0"), str_lit("rgb1"), str_lit("rgb2"), str_lit("res1"), str_lit("mac0"), str_lit("mac1"), str_lit("mac2"), 
+	str_lit("mac3"), str_lit("irgb"), str_lit("orgb"), str_lit("lzcs"), str_lit("lzcr"), str_lit("r11r12"), str_lit("r13r21"), str_lit("r22r23"), 
+	str_lit("r31r32"), str_lit("r33"), str_lit("trx"), str_lit("try"), str_lit("trz"), str_lit("l11l12"), str_lit("l13l21"), str_lit("l22l23"), 
+	str_lit("l31l32"), str_lit("l33"), str_lit("rbk"), str_lit("gbk"), str_lit("bbk"), str_lit("lr1lr2"), str_lit("lr3lg1"), str_lit("lg2lg3"), 
+	str_lit("lb1lb2"), str_lit("lb3"), str_lit("rfc"), str_lit("gfc"), str_lit("bfc"), str_lit("ofx"), str_lit("ofy"), str_lit("h"), 
+	str_lit("dqa"), str_lit("dqb"), str_lit("zsf3"), str_lit("zsf4"), str_lit("flag"), 
 };
 
 Asm_mips::EncodeRun const Asm_mips::encode_runs[Asm_mips::MNEMONIC_COUNT] = {

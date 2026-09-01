@@ -232,7 +232,7 @@ struct lbAsmGenerate {
 				}
 			}
 			if (e.pin.len != 0) {
-				clobber("{", this->pin_constraint_name(e.pin), "}");
+				clobber("{", this->register_constraint_name(e.pin), "}");
 			} else {
 				raw(this->class_letter(e.reg_class));
 			}
@@ -277,7 +277,7 @@ struct lbAsmGenerate {
 				case AsmTemplateEntityDecl_Register:
 				case AsmTemplateEntityDecl_Memory:
 					if (e.pin.len != 0) {
-						clobber("{", this->pin_constraint_name(e.pin), "}");
+						clobber("{", this->register_constraint_name(e.pin), "}");
 					} else {
 						raw(this->class_letter(e.reg_class));
 					}
@@ -427,7 +427,7 @@ struct lbAsmGenerate {
 			switch (e.kind) {
 			case AsmTemplateEntityDecl_Register: // pinned -> real clobber
 				GB_ASSERT(e.pin.len != 0);
-				clobber("~{", this->pin_constraint_name(e.pin), "}");
+				clobber("~{", this->register_constraint_name(e.pin), "}");
 				string_set_update(&emitted_reg_clobbers, e.pin);
 				break;
 			case AsmTemplateEntityDecl_Memory:   // general memory clobber
@@ -446,7 +446,7 @@ struct lbAsmGenerate {
 				continue;
 			}
 			sep();
-			clobber("~{", reg, "}");
+			clobber("~{", this->register_constraint_name(reg), "}");
 			string_set_update(&emitted_reg_clobbers, reg);
 		}
 
@@ -592,10 +592,11 @@ struct lbAsmGenerate {
 	virtual char const *template_prologue() { return nullptr; }
 	virtual char const *template_epilogue() { return nullptr; }
 
-	// How a pinned register is spelled inside an LLVM inline-asm constraint. Most targets accept
-	// the architectural name ("{rax}", "{a0}") and can return it unchanged.
-	virtual String pin_constraint_name(String const &pin) {
-		return pin;
+	// How a register is spelled inside an LLVM inline-asm constraint, whether it is pinned to an
+	// operand or named in a clobber list. Most targets accept the architectural name ("{rax}",
+	// "{a0}") and can return it unchanged.
+	virtual String register_constraint_name(String const &reg) {
+		return reg;
 	}
 
 	// Emit an entire instruction, bypassing the mnemonic/operand path. A target whose assembler
@@ -1217,12 +1218,18 @@ struct lbAsmGenerate_mips : lbAsmGenerate {
 	char const *template_epilogue() override { return "\n\t.set pop"; }
 
 	// LLVM's MIPS backend matches a constraint register only by number: "{$8}". Both "{$t0}" and
-	// "{t0}" fail to resolve and are quietly taken as $zero, so the operand would be discarded
-	// with no diagnostic. The architectural name is translated here.
-	String pin_constraint_name(String const &pin) override {
-		auto r = g_asm_mips.register_lookup(pin);
+	// "{t0}" fail to resolve, and it reports nothing -- a pinned operand is quietly taken as
+	// $zero, and a named clobber is quietly dropped, which lets the allocator keep a live value
+	// in a register the template destroys. The architectural name is translated here.
+	String register_constraint_name(String const &reg) override {
+		auto r = g_asm_mips.register_lookup(reg);
 		if (r == Asm_mips::REG_INVALID) {
-			return pin;
+			return reg;
+		}
+		// Only the GPRs are numbered. HI and LO have no number in that space -- $0 is $zero -- and
+		// LLVM knows them by name, so they pass through.
+		if (g_asm_mips.reg_class(g_asm_mips.register_codes[r]) != Asm_mips::REG_CLASS_GPR) {
+			return reg;
 		}
 		gbString s = gb_string_make(permanent_allocator(), "$");
 		s = gb_string_append_fmt(s, "%u", cast(unsigned)g_asm_mips.register_number(r));

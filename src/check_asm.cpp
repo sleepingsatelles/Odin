@@ -2638,9 +2638,15 @@ gb_internal void check_asm_template(AsmCtx *asm_ctx, CheckerContext *ctx, Entity
 		entity->AsmTemplate.is_volatile    = is_volatile;
 		entity->AsmTemplate.is_align_stack = is_align_stack;
 
-		// add normalizations for the registers too
+		// Add the canonical spelling alongside an alias, so `#clobber %x1` and `#clobber %ra` are
+		// the same clobber. Only the few registers ClobberRegs actually models can be normalized;
+		// for anything else the bit is 0 and clobber_reg_bit_name returns its placeholder, which
+		// would otherwise enter the set and reach LLVM as a clobber of a register with that name.
 		for (String const &reg : *clobber_registers_set) {
 			u16 bit = asm_ctx->clobber_bit_for_reg_name(reg);
+			if (bit == 0) {
+				continue;
+			}
 			String rname = make_string_c(asm_ctx->clobber_reg_bit_name(bit));
 			if (rname != reg) {
 				string_set_update(clobber_registers_set, rname);

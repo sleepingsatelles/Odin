@@ -204,6 +204,10 @@ build_registers :: proc() -> [dynamic]Reg {
 	for n, i in GPR_NAMES {
 		append(&regs, Reg{n, "REG_CLASS_GPR", u16(i)})
 	}
+	// HI and LO fill no operand slot -- mult/div write them implicitly and mfhi/mflo read them --
+	// but they are nameable, so `#clobber %hi` around a multiply has to resolve.
+	append(&regs, Reg{"hi", "REG_CLASS_SPECIAL", 0})
+	append(&regs, Reg{"lo", "REG_CLASS_SPECIAL", 1})
 	for c in CP0_NAMES {
 		append(&regs, Reg{c.name, "REG_CLASS_CP0", c.num})
 	}
@@ -223,6 +227,7 @@ reg_enum_name :: proc(r: Reg, allocator := context.temp_allocator) -> string {
 	case "REG_CLASS_CP0":  prefix = "REG_C0_"
 	case "REG_CLASS_CP2D": prefix = "REG_C2D_"
 	case "REG_CLASS_CP2C": prefix = "REG_C2C_"
+	case "REG_CLASS_SPECIAL": prefix = "REG_SP_"
 	}
 	return fmt.aprintf("%s%s", prefix, strings.to_upper(r.name, allocator), allocator = allocator)
 }
@@ -422,7 +427,8 @@ emit_register_enum :: proc(w: ^strings.Builder, regs: []Reg) {
 	static const u16 REG_CLASS_GPR  = 0x0100; // $0..$31
 	static const u16 REG_CLASS_CP0  = 0x0200; // system control coprocessor
 	static const u16 REG_CLASS_CP2D = 0x0300; // GTE data registers
-	static const u16 REG_CLASS_CP2C = 0x0400; // GTE control registers
+	static const u16 REG_CLASS_CP2C    = 0x0400; // GTE control registers
+	static const u16 REG_CLASS_SPECIAL = 0x0500; // HI/LO, the multiply/divide result pair
 
 `)
 	fmt.sbprintln(w, "\tenum Register : u16 {")
@@ -867,6 +873,7 @@ emit_accessors :: proc(w: ^strings.Builder) {
 		case REG_CLASS_CP0:  return str_lit("cop0");
 		case REG_CLASS_CP2D: return str_lit("GTE data");
 		case REG_CLASS_CP2C: return str_lit("GTE control");
+		case REG_CLASS_SPECIAL: return str_lit("hi/lo");
 		}
 		return str_lit("hardware");
 	}
