@@ -4,20 +4,31 @@ package runtime
 
 _HAS_RAND_BYTES :: false
 
-// Writes go to the BIOS kernel TTY (A-table function 3Ch), which emulators
-// surface in their log window, so panic and assert messages are visible.
+// The BIOS exposes its call tables by jumping to 0xA0/0xB0/0xC0 with the function number in $t1
+// and arguments in $a0..$a3 per the O32 ABI.
 //
-// The call needs the function number in $t1 and a jump to 0xA0, which the
-// structured assembler has no MIPS tables to express. The stub is assembled
-// by the psx toolchain instead and resolved at link time.
-@(default_calling_convention="c")
-foreign {
-	__odin_psx_tty_putchar :: proc(c: u32) ---
+// A(3Ch) std_out_putchar writes one character to the kernel TTY, which emulators surface in their
+// log window, so panic and assert messages are visible. The BIOS preserves $s0-$s7 but nothing
+// else, hence the clobber list.
+@(private="file")
+bios_putchar :: asm(ch: u32) [
+	ch = %a0, fn: u32 = %t1, tgt: u32 = %t2,
+	#volatile,
+	#clobber %at, #clobber %v0, #clobber %v1,
+	#clobber %a1, #clobber %a2, #clobber %a3,
+	#clobber %t0, #clobber %t3, #clobber %t4, #clobber %t5,
+	#clobber %t6, #clobber %t7, #clobber %t8, #clobber %t9,
+	#clobber %ra,
+] {
+	li fn, 0x3C;
+	li tgt, 0xA0;
+	jalr %ra, tgt;
+	nop;
 }
 
 _stderr_write :: proc "contextless" (data: []byte) -> (int, _OS_Errno) {
 	for i in 0 ..< len(data) {
-		__odin_psx_tty_putchar(u32(data[i]))
+		bios_putchar(u32(data[i]))
 	}
 	return len(data), 0
 }
