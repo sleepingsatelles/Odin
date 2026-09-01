@@ -2275,15 +2275,15 @@ namespace lbAbiArm32 {
 
 // MIPS O32, 32-bit little-endian (Sony PlayStation 1, R3000A, soft-float).
 namespace lbAbiMips32 {
-	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention);
-	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined);
+	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention, Type *original_type);
+	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined, Type *return_source);
 
 	gb_internal LB_ABI_INFO(abi_info) {
 		LLVMContextRef c = m->ctx;
 		lbFunctionType *ft = permanent_alloc_item<lbFunctionType>();
 		ft->ctx = c;
-		ft->args = compute_arg_types(c, arg_types, arg_count, calling_convention);
-		ft->ret = compute_return_type(c, return_type, return_is_defined);
+		ft->args = compute_arg_types(c, arg_types, arg_count, calling_convention, original_type);
+		ft->ret = compute_return_type(c, return_type, return_is_defined, lb_abi_single_result_type(original_type));
 		ft->calling_convention = calling_convention;
 		return ft;
 	}
@@ -2308,22 +2308,21 @@ namespace lbAbiMips32 {
 		return false;
 	}
 
-	gb_internal lbArgType non_struct(LLVMContextRef c, LLVMTypeRef type, bool is_return) {
-		LLVMAttributeRef attr = nullptr;
-		LLVMTypeRef i1 = LLVMInt1TypeInContext(c);
-		if (type == i1) {
-			attr = lb_create_enum_attribute(c, "zeroext");
-		}
+	// O32 widens a sub-word scalar to a full 32-bit register in both directions, so the
+	// `signext`/`zeroext` the shared helper picks is required here, not an optimization.
+	gb_internal lbArgType non_struct(LLVMContextRef c, LLVMTypeRef type, bool is_return, Type *source_type) {
+		LLVMAttributeRef attr = lb_integer_extension_attribute(c, type, source_type);
 		return lb_arg_type_direct(type, nullptr, nullptr, attr);
 	}
 
-	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention) {
+	gb_internal Array<lbArgType> compute_arg_types(LLVMContextRef c, LLVMTypeRef *arg_types, unsigned arg_count, ProcCallingConvention calling_convention, Type *original_type) {
 		auto args = array_make<lbArgType>(lb_function_type_args_allocator(), arg_count);
+		auto srcs = lb_abi_param_source_types(original_type, arg_count);
 
 		for (unsigned i = 0; i < arg_count; i++) {
 			LLVMTypeRef t = arg_types[i];
 			if (is_register(t, false)) {
-				args[i] = non_struct(c, t, false);
+				args[i] = non_struct(c, t, false, srcs[i]);
 			} else {
 				i64 sz = lb_sizeof(t);
 				// O32: aggregates up to 8 bytes travel in registers,
@@ -2342,7 +2341,7 @@ namespace lbAbiMips32 {
 		return args;
 	}
 
-	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined) {
+	gb_internal lbArgType compute_return_type(LLVMContextRef c, LLVMTypeRef return_type, bool return_is_defined, Type *return_source) {
 		if (!return_is_defined) {
 			return lb_arg_type_direct(LLVMVoidTypeInContext(c));
 		} else if (!is_register(return_type, true)) {
@@ -2358,7 +2357,7 @@ namespace lbAbiMips32 {
 			LLVMAttributeRef attr = lb_create_enum_attribute_with_type(c, "sret", return_type);
 			return lb_arg_type_indirect(return_type, attr);
 		}
-		return non_struct(c, return_type, true);
+		return non_struct(c, return_type, true, return_source);
 	}
 };
 
